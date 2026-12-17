@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<module>
+    <name>josracombinaciones</name>
+    <displayName><![CDATA[Asignación rápida de combinaciones]]></displayName>
+    <version><![CDATA[0.3.0]]></version>
+    <description><![CDATA[Asigna fotos, peso, precio, stock, referencias y EAN a las combinaciones de forma rápida y masiva.]]></description>
+    <author><![CDATA[josra]]></author>
+    <tab><![CDATA[administration]]></tab>
+    <is_configurable>1</is_configurable>
+    <need_instance>0</need_instance>
+    <limited_countries></limited_countries>
+</module>

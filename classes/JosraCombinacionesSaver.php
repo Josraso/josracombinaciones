@@ -1,0 +1,393 @@
+<?php
+/**
+ * Escrituras: combinaciones, stock (con movimiento), fotos, portada y orden.
+ *
+ * @author    josra
+ * @copyright josra
+ */
+if (!defined('_PS_VERSION_')) {
+    exit;
+}
+
+class JosraCombinacionesSaver
+{
+    /** @var Module */
+    protected $module;
+    /** @var Context */
+    protected $context;
+
+    public function __construct(Module $module, Context $context)
+    {
+        $this->module = $module;
+        $this->context = $context;
+    }
+
+    protected function l($s)
+    {
+        return $this->module->l($s, 'josracombinacionessaver');
+    }
+
+    protected function productImageIds($idProduct)
+    {
+        $rows = Db::getInstance()->executeS('SELECT id_image FROM `' . _DB_PREFIX_ . 'image` WHERE id_product = ' . (int) $idProduct);
+
+        return is_array($rows) ? array_map('intval', array_column($rows, 'id_image')) : [];
+    }
+
+    protected function toFloat($v)
+    {
+        return (float) str_replace(',', '.', trim((string) $v));
+    }
+
+    /**
+     * Guarda los cambios de un producto.
+     *
+     * $payload = [
+     *   'combos' => [id_product_attribute => ['price' => .., 'weight' => .., 'quantity' => .., 'reference' => ..,
+     *                 'ean13' => .., 'mpn' => .., 'minimal_quantity' => .., 'images' => [id_image, ...]]],
+     *   'default' => id_product_attribute (opcional),
+     * ]
+     */
+    public function save($idProduct, array $payload)
+    {
+        $idProduct = (int) $idProduct;
+        $errors = [];
+        $messages = [];
+        $validImages = $this->productImageIds($idProduct);
+        $count = ['combos' => 0, 'images' => 0, 'stock' => 0];
+
+        $combos = isset($payload['combos']) && is_array($payload['combos']) ? $payload['combos'] : [];
+
+        foreach ($combos as $idPa => $fields) {
+            $idPa = (int) $idPa;
+            if (!is_array($fields)) {
+                continue;
+            }
+            $combination = new Combination($idPa, null, (int) $this->context->shop->id);
+            if (!Validate::isLoadedObject($combination) || (int) $combination->id_product !== $idProduct) {
+                $errors[] = sprintf($this->l('La combinación #%d no se ha guardado: ya no existe o no pertenece a este producto (puede que se haya borrado desde la ficha).'), $idPa);
+                continue;
+            }
+            $label = $this->comboLabel($idPa);
+
+            // Campos de la combinación
+            $changed = false;
+            foreach (['price', 'weight'] as $f) {
+                if (array_key_exists($f, $fields)) {
+                    $combination->{$f} = $this->toFloat($fields[$f]);
+                    $changed = true;
+                }
+            }
+            foreach (['reference', 'ean13', 'mpn'] as $f) {
+                if (array_key_exists($f, $fields)) {
+                    $combination->{$f} = trim((string) $fields[$f]);
+                    $changed = true;
+                }
+            }
+            if (array_key_exists('minimal_quantity', $fields)) {
+                $combination->minimal_quantity = max(1, (int) $fields['minimal_quantity']);
+                $changed = true;
+            }
+
+            if ($changed) {
+                $valid = $combination->validateFields(false, true);
+                if ($valid !== true) {
+                    $errors[] = sprintf($this->l('%s: no se ha guardado porque un dato no es válido (%s).'), $label, strip_tags($valid));
+                    continue;
+                }
+                try {
+                    if (!$combination->update()) {
+                        $errors[] = sprintf($this->l('%s: PrestaShop no ha podido guardar la combinación en la base de datos.'), $label);
+                        continue;
+                    }
+                    ++$count['combos'];
+                } catch (Exception $e) {
+                    $errors[] = sprintf($this->l('%s: error al guardar (%s).'), $label, $e->getMessage());
+                    continue;
+                }
+            }
+
+            // Fotos
+            if (array_key_exists('images', $fields)) {
+                $ids = is_array($fields['images']) ? array_map('intval', $fields['images']) : [];
+                $ids = array_values(array_unique(array_intersect($ids, $validImages)));
+                if ($combination->setImages($ids)) {
+                    ++$count['images'];
+                } else {
+                    $errors[] = sprintf($this->l('%s: no se han podido guardar las fotos asignadas.'), $label);
+                }
+            }
+
+            // Stock: StockAvailable::setQuantity registra el movimiento de stock (empleado) y lanza actionUpdateQuantity.
+            if (array_key_exists('quantity', $fields)) {
+                $newQty = (int) $fields['quantity'];
+                $oldQty = (int) StockAvailable::getQuantityAvailableByProduct($idProduct, $idPa, (int) $this->context->shop->id);
+                if ($newQty !== $oldQty) {
+                    try {
+                        StockAvailable::setQuantity($idProduct, $idPa, $newQty, null, true);
+                        ++$count['stock'];
+                    } catch (Exception $e) {
+                        $errors[] = sprintf($this->l('%s: no se ha podido cambiar el stock (%s).'), $label, $e->getMessage());
+                    }
+                }
+            }
+        }
+
+        // Combinación por defecto
+        if (!empty($payload['default'])) {
+            $idDefault = (int) $payload['default'];
+            $exists = (int) Db::getInstance()->getValue('SELECT id_product_attribute FROM `' . _DB_PREFIX_ . 'product_attribute`
+                WHERE id_product = ' . $idProduct . ' AND id_product_attribute = ' . $idDefault);
+            if ($exists) {
+                $product = new Product($idProduct);
+                $product->deleteDefaultAttributes();
+                $product->setDefaultAttribute($idDefault);
+                $messages[] = sprintf($this->l('Combinación por defecto: %s.'), $this->comboLabel($idDefault));
+            } else {
+                $errors[] = $this->l('No se ha cambiado la combinación por defecto: la elegida ya no existe en este producto.');
+            }
+        }
+
+        if ($count['combos'] || $count['images'] || $count['stock'] || !empty($payload['default'])) {
+            $this->afterProductChange($idProduct);
+        }
+
+        if ($count['combos']) {
+            $messages[] = sprintf($this->l('%d combinaciones con datos actualizados.'), $count['combos']);
+        }
+        if ($count['images']) {
+            $messages[] = sprintf($this->l('%d combinaciones con fotos actualizadas.'), $count['images']);
+        }
+        if ($count['stock']) {
+            $messages[] = sprintf($this->l('%d cambios de stock registrados como movimiento de stock.'), $count['stock']);
+        }
+        if (!$messages && !$errors) {
+            $messages[] = $this->l('No había nada que guardar.');
+        }
+
+        return ['ok' => empty($errors), 'errors' => $errors, 'messages' => $messages];
+    }
+
+    /**
+     * Avisa al resto de módulos (buscador, feeds, sincronizaciones) de que el producto ha cambiado.
+     */
+    protected function afterProductChange($idProduct)
+    {
+        try {
+            $product = new Product((int) $idProduct);
+            if (Validate::isLoadedObject($product)) {
+                Hook::exec('actionProductUpdate', ['id_product' => (int) $idProduct, 'product' => $product]);
+            }
+        } catch (Exception $e) {
+            // Un módulo de terceros que falla en el hook no debe deshacer lo ya guardado.
+        }
+    }
+
+    protected function comboLabel($idPa)
+    {
+        $rows = Db::getInstance()->executeS('SELECT CONCAT(agl.public_name, \' - \', al.name) AS name FROM `' . _DB_PREFIX_ . 'product_attribute_combination` pac
+            INNER JOIN `' . _DB_PREFIX_ . 'attribute` a ON (a.id_attribute = pac.id_attribute)
+            INNER JOIN `' . _DB_PREFIX_ . 'attribute_group` ag ON (ag.id_attribute_group = a.id_attribute_group)
+            LEFT JOIN `' . _DB_PREFIX_ . 'attribute_lang` al ON (al.id_attribute = a.id_attribute AND al.id_lang = ' . (int) $this->context->language->id . ')
+            LEFT JOIN `' . _DB_PREFIX_ . 'attribute_group_lang` agl ON (agl.id_attribute_group = ag.id_attribute_group AND agl.id_lang = ' . (int) $this->context->language->id . ')
+            WHERE pac.id_product_attribute = ' . (int) $idPa . '
+            ORDER BY ag.position ASC');
+        $names = is_array($rows) ? array_column($rows, 'name') : [];
+
+        return $names ? implode(', ', $names) : ('#' . (int) $idPa);
+    }
+
+    /* ------------------------------------------------------------------ */
+    /*  Fotos                                                             */
+    /* ------------------------------------------------------------------ */
+
+    /**
+     * Normaliza $_FILES['images'] (multiple) a una lista de archivos.
+     */
+    protected function normalizeFiles($files)
+    {
+        $out = [];
+        if (!is_array($files) || !isset($files['name'])) {
+            return $out;
+        }
+        if (!is_array($files['name'])) {
+            return [$files];
+        }
+        foreach ($files['name'] as $i => $name) {
+            $out[] = [
+                'name' => $name,
+                'type' => $files['type'][$i],
+                'tmp_name' => $files['tmp_name'][$i],
+                'error' => $files['error'][$i],
+                'size' => $files['size'][$i],
+            ];
+        }
+
+        return $out;
+    }
+
+    public function upload($idProduct, $files)
+    {
+        $idProduct = (int) $idProduct;
+        $errors = [];
+        $messages = [];
+        $files = $this->normalizeFiles($files);
+        if (!$files) {
+            return ['ok' => false, 'errors' => [$this->l('No ha llegado ninguna foto. Puede que superen el tamaño máximo de subida del servidor (upload_max_filesize / post_max_size).')], 'messages' => []];
+        }
+
+        $product = new Product($idProduct, false, null, (int) $this->context->shop->id);
+        $added = 0;
+
+        foreach ($files as $file) {
+            $name = isset($file['name']) ? $file['name'] : '?';
+            if ((int) $file['error'] !== UPLOAD_ERR_OK) {
+                $errors[] = sprintf($this->l('%s: no se ha subido (código de error PHP %d; normalmente es que pesa más de lo que permite el servidor).'), $name, (int) $file['error']);
+                continue;
+            }
+            $err = ImageManager::validateUpload($file, Tools::getMaxUploadSize());
+            if ($err) {
+                $errors[] = sprintf('%s: %s', $name, strip_tags($err));
+                continue;
+            }
+
+            $tmp = tempnam(_PS_TMP_IMG_DIR_, 'jc_');
+            if (!$tmp || !move_uploaded_file($file['tmp_name'], $tmp)) {
+                $errors[] = sprintf($this->l('%s: no se ha podido mover al directorio temporal de imágenes (%s). Revisa los permisos de img/tmp.'), $name, _PS_TMP_IMG_DIR_);
+                continue;
+            }
+
+            $image = new Image();
+            $image->id_product = $idProduct;
+            $image->position = Image::getHighestPosition($idProduct) + 1;
+            $image->cover = Image::getCover($idProduct) ? false : true;
+            $legend = [];
+            foreach (Language::getIDs(false) as $idLang) {
+                $legend[(int) $idLang] = Tools::substr(is_array($product->name) && isset($product->name[$idLang]) ? $product->name[$idLang] : '', 0, 128);
+            }
+            $image->legend = $legend;
+
+            try {
+                if (!$image->add()) {
+                    throw new Exception($this->l('no se ha podido crear el registro de la imagen'));
+                }
+                $image->associateTo([(int) $this->context->shop->id]);
+                $genError = $this->generateImageFiles($image, $tmp);
+                if ($genError !== true) {
+                    $image->delete();
+                    throw new Exception($genError);
+                }
+                Hook::exec('actionWatermark', ['id_image' => (int) $image->id, 'id_product' => $idProduct]);
+                ++$added;
+            } catch (Exception $e) {
+                $errors[] = sprintf($this->l('%s: %s.'), $name, $e->getMessage());
+            }
+            @unlink($tmp);
+        }
+
+        if ($added) {
+            $messages[] = sprintf($this->l('%d fotos subidas. Ya puedes asignarlas a las combinaciones.'), $added);
+            $this->afterProductChange($idProduct);
+        }
+
+        return ['ok' => empty($errors), 'errors' => $errors, 'messages' => $messages];
+    }
+
+    /**
+     * Genera la imagen original y todas las miniaturas (más webp/avif/png si la tienda los tiene activados en PS 8+).
+     *
+     * @return true|string true o el motivo del fallo
+     */
+    protected function generateImageFiles(Image $image, $source)
+    {
+        $path = $image->getPathForCreation();
+        if (!$path) {
+            return $this->l('no se ha podido crear la carpeta de la imagen en img/p (revisa permisos)');
+        }
+        if (!ImageManager::checkImageMemoryLimit($source)) {
+            return $this->l('la imagen es demasiado grande para la memoria de PHP; redúcela o sube memory_limit');
+        }
+
+        $error = 0;
+        if (!ImageManager::resize($source, $path . '.jpg', null, null, 'jpg', false, $error)) {
+            return sprintf($this->l('no se ha podido procesar la imagen (error %d de ImageManager); puede estar dañada o en un formato no admitido'), (int) $error);
+        }
+
+        $extraFormats = [];
+        if (version_compare(_PS_VERSION_, '8.0.0', '>=')) {
+            $conf = (string) Configuration::get('PS_IMAGE_FORMAT');
+            foreach (explode(',', $conf) as $fmt) {
+                $fmt = trim($fmt);
+                if ($fmt === 'webp' && function_exists('imagewebp')) {
+                    $extraFormats[] = 'webp';
+                } elseif ($fmt === 'avif' && function_exists('imageavif')) {
+                    $extraFormats[] = 'avif';
+                } elseif ($fmt === 'png') {
+                    $extraFormats[] = 'png';
+                }
+            }
+        }
+
+        foreach (ImageType::getImagesTypes('products') as $type) {
+            $base = $path . '-' . stripslashes($type['name']);
+            if (!ImageManager::resize($source, $base . '.jpg', (int) $type['width'], (int) $type['height'], 'jpg', false, $error)) {
+                return sprintf($this->l('no se ha podido generar la miniatura "%s"'), $type['name']);
+            }
+            foreach ($extraFormats as $fmt) {
+                ImageManager::resize($source, $base . '.' . $fmt, (int) $type['width'], (int) $type['height'], $fmt, true, $error);
+            }
+        }
+
+        foreach ([_PS_TMP_IMG_DIR_ . 'product_mini_' . (int) $image->id_product . '.jpg',
+            _PS_TMP_IMG_DIR_ . 'product_mini_' . (int) $image->id_product . '_' . (int) $this->context->shop->id . '.jpg', ] as $cached) {
+            if (is_file($cached)) {
+                @unlink($cached);
+            }
+        }
+
+        return true;
+    }
+
+    public function setCover($idProduct, $idImage)
+    {
+        $idProduct = (int) $idProduct;
+        if (!in_array((int) $idImage, $this->productImageIds($idProduct), true)) {
+            return ['ok' => false, 'errors' => [$this->l('Esa foto ya no pertenece a este producto. Recarga la página.')], 'messages' => []];
+        }
+        Image::deleteCover($idProduct);
+        $image = new Image((int) $idImage);
+        $image->cover = true;
+        if (!$image->update()) {
+            return ['ok' => false, 'errors' => [$this->l('No se ha podido marcar la foto como portada.')], 'messages' => []];
+        }
+        foreach ([_PS_TMP_IMG_DIR_ . 'product_' . $idProduct . '.jpg', _PS_TMP_IMG_DIR_ . 'product_mini_' . $idProduct . '_' . (int) $this->context->shop->id . '.jpg'] as $f) {
+            if (is_file($f)) {
+                @unlink($f);
+            }
+        }
+        $this->afterProductChange($idProduct);
+
+        return ['ok' => true, 'errors' => [], 'messages' => [$this->l('Portada cambiada.')]];
+    }
+
+    public function setOrder($idProduct, array $ids)
+    {
+        $idProduct = (int) $idProduct;
+        $valid = $this->productImageIds($idProduct);
+        $ids = array_values(array_unique(array_intersect(array_map('intval', $ids), $valid)));
+        // Las que no lleguen se quedan detrás, en su orden actual.
+        foreach ($valid as $v) {
+            if (!in_array($v, $ids, true)) {
+                $ids[] = $v;
+            }
+        }
+        $pos = 1;
+        foreach ($ids as $idImage) {
+            Db::getInstance()->update('image', ['position' => $pos], 'id_image = ' . (int) $idImage . ' AND id_product = ' . $idProduct);
+            ++$pos;
+        }
+        $this->afterProductChange($idProduct);
+
+        return ['ok' => true, 'errors' => [], 'messages' => [$this->l('Orden de fotos guardado.')]];
+    }
+}
