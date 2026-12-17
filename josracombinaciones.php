@@ -21,7 +21,7 @@ class Josracombinaciones extends Module
     {
         $this->name = 'josracombinaciones';
         $this->tab = 'administration';
-        $this->version = '0.3.0';
+        $this->version = '0.3.1';
         $this->author = 'josra';
         $this->need_instance = 0;
         $this->bootstrap = true;

@@ -2,7 +2,14 @@
 * Pantalla de asignación rápida de un producto
 * @author josra
 *}
-<div id="jc-app">
+{capture name=jc_save_buttons}
+  <button type="button" class="btn btn-primary pull-right jc-btn-save" disabled><i class="icon-save"></i> {l s='Guardar cambios' mod='josracombinaciones'} <span class="badge jc-dirty-count">0</span></button>
+  <button type="button" class="btn btn-default pull-right jc-btn-discard" disabled><i class="icon-undo"></i> {l s='Descartar' mod='josracombinaciones'}</button>
+  {if $jc_nav.next_url}
+    <button type="button" class="btn btn-success pull-right jc-btn-save-next" data-next="{$jc_nav.next_url|escape:'html':'UTF-8'}"><i class="icon-save"></i> {l s='Guardar y siguiente' mod='josracombinaciones'}</button>
+  {/if}
+{/capture}
+<div id="jc-app" class="jc-compact">
   <div class="panel">
     <div class="panel-heading">
       <i class="icon-random"></i>
@@ -22,46 +29,23 @@
       {if $jc_product.edit_url}
         <a href="{$jc_product.edit_url|escape:'html':'UTF-8'}" class="btn btn-default" target="_blank" rel="noopener"><i class="icon-external-link"></i> {l s='Abrir ficha del producto' mod='josracombinaciones'}</a>
       {/if}
-      <button type="button" class="btn btn-primary pull-right" id="jc-save" disabled><i class="icon-save"></i> {l s='Guardar cambios' mod='josracombinaciones'} <span class="badge" id="jc-dirty-count">0</span></button>
-      <button type="button" class="btn btn-default pull-right" id="jc-discard" disabled><i class="icon-undo"></i> {l s='Descartar' mod='josracombinaciones'}</button>
-      {if $jc_nav.next_url}
-        <button type="button" class="btn btn-success pull-right" id="jc-save-next" data-next="{$jc_nav.next_url|escape:'html':'UTF-8'}" disabled><i class="icon-save"></i> {l s='Guardar y siguiente' mod='josracombinaciones'}</button>
-      {/if}
+      {$smarty.capture.jc_save_buttons nofilter}
     </div>
-    <div id="jc-messages" style="margin-top:10px"></div>
+    <div id="jc-messages"></div>
   </div>
 
-  {* Fotos del producto: subir, portada y orden *}
-  <div class="panel">
+  {* Fotos del producto: subir, portada y orden. Se pueden soltar fotos en todo el bloque. *}
+  <div class="panel" id="jc-drop">
     <div class="panel-heading">
       <i class="icon-picture"></i> {l s='Fotos del producto' mod='josracombinaciones'} <span class="badge" id="jc-img-count">0</span>
+      <small class="text-muted">&nbsp;{l s='Arrastra para ordenar · la estrella marca la portada · suelta aquí fotos para subirlas' mod='josracombinaciones'}</small>
       <span class="panel-heading-action">
-        <small class="text-muted">{l s='Arrastra para ordenar. La estrella marca la portada.' mod='josracombinaciones'}</small>
+        <span id="jc-upload-status"></span>
+        <input type="file" id="jc-file" accept="image/*" multiple style="display:none">
+        <button type="button" class="btn btn-default btn-sm" id="jc-upload-btn"><i class="icon-upload"></i> {l s='Subir fotos' mod='josracombinaciones'}</button>
       </span>
     </div>
     <div id="jc-gallery" class="jc-gallery"></div>
-    <div class="jc-upload" id="jc-drop">
-      <input type="file" id="jc-file" accept="image/*" multiple style="display:none">
-      <button type="button" class="btn btn-default" id="jc-upload-btn"><i class="icon-upload"></i> {l s='Subir fotos' mod='josracombinaciones'}</button>
-      <span class="text-muted">{l s='o arrastra aquí las fotos desde tu ordenador' mod='josracombinaciones'}</span>
-      <span id="jc-upload-status"></span>
-    </div>
-  </div>
-
-  {* Selección de combinaciones *}
-  <div class="panel">
-    <div class="panel-heading">
-      <i class="icon-check-square-o"></i> {l s='Seleccionar combinaciones' mod='josracombinaciones'}
-      <span class="badge" id="jc-sel-count">0</span>
-    </div>
-    <div class="form-inline" id="jc-attr-filters"></div>
-    <div class="btn-toolbar" style="margin-top:10px">
-      <button type="button" class="btn btn-default btn-sm" data-jc-select="all"><i class="icon-check"></i> {l s='Todas' mod='josracombinaciones'}</button>
-      <button type="button" class="btn btn-default btn-sm" data-jc-select="none"><i class="icon-check-empty"></i> {l s='Ninguna' mod='josracombinaciones'}</button>
-      <button type="button" class="btn btn-default btn-sm" data-jc-select="invert"><i class="icon-exchange"></i> {l s='Invertir' mod='josracombinaciones'}</button>
-      <button type="button" class="btn btn-default btn-sm" data-jc-select="nophoto"><i class="icon-picture"></i> {l s='Las que no tienen foto' mod='josracombinaciones'}</button>
-    </div>
-    <p class="help-block">{l s='Elige un valor (por ejemplo Color = Rojo) y se marcan todas las combinaciones que lo llevan. Todo lo que apliques abajo afecta solo a las marcadas.' mod='josracombinaciones'}</p>
   </div>
 
   {* Acciones masivas *}
@@ -69,44 +53,42 @@
     <div class="panel-heading"><i class="icon-bolt"></i> {l s='Asignación rápida a las seleccionadas' mod='josracombinaciones'}</div>
     <div class="row">
       <div class="col-lg-6">
-        <h4>{l s='Fotos' mod='josracombinaciones'}</h4>
-        <p class="help-block">{l s='Marca una o varias fotos y elige qué hacer con las combinaciones seleccionadas.' mod='josracombinaciones'}</p>
+        <div class="jc-bulk-label" title="{l s='Marca una o varias fotos y elige qué hacer con las combinaciones seleccionadas.' mod='josracombinaciones'}"><strong>{l s='Fotos' mod='josracombinaciones'}</strong> <i class="icon-question-sign text-muted"></i></div>
         <div id="jc-bulk-images" class="jc-bulk-images"></div>
-        <div class="btn-group" style="margin-top:8px">
-          <button type="button" class="btn btn-default" data-jc-img="add"><i class="icon-plus"></i> {l s='Añadir' mod='josracombinaciones'}</button>
-          <button type="button" class="btn btn-default" data-jc-img="replace"><i class="icon-refresh"></i> {l s='Sustituir' mod='josracombinaciones'}</button>
-          <button type="button" class="btn btn-default" data-jc-img="remove"><i class="icon-minus"></i> {l s='Quitar' mod='josracombinaciones'}</button>
-          <button type="button" class="btn btn-default" data-jc-img="clear"><i class="icon-eraser"></i> {l s='Dejar sin fotos' mod='josracombinaciones'}</button>
+        <div class="btn-group jc-mt">
+          <button type="button" class="btn btn-default btn-sm" data-jc-img="add"><i class="icon-plus"></i> {l s='Añadir' mod='josracombinaciones'}</button>
+          <button type="button" class="btn btn-default btn-sm" data-jc-img="replace"><i class="icon-refresh"></i> {l s='Sustituir' mod='josracombinaciones'}</button>
+          <button type="button" class="btn btn-default btn-sm" data-jc-img="remove"><i class="icon-minus"></i> {l s='Quitar' mod='josracombinaciones'}</button>
+          <button type="button" class="btn btn-default btn-sm" data-jc-img="clear"><i class="icon-eraser"></i> {l s='Dejar sin fotos' mod='josracombinaciones'}</button>
         </div>
       </div>
       <div class="col-lg-6">
-        <h4>{l s='Datos' mod='josracombinaciones'}</h4>
-        <div class="form-horizontal">
-          <div class="form-group">
-            <label class="control-label col-lg-3">{l s='Campo' mod='josracombinaciones'}</label>
-            <div class="col-lg-9">
-              <select class="form-control" id="jc-bulk-field"></select>
-            </div>
-          </div>
-          <div class="form-group">
-            <label class="control-label col-lg-3">{l s='Operación' mod='josracombinaciones'}</label>
-            <div class="col-lg-9">
-              <select class="form-control" id="jc-bulk-mode"></select>
-            </div>
-          </div>
-          <div class="form-group">
-            <label class="control-label col-lg-3">{l s='Valor' mod='josracombinaciones'}</label>
-            <div class="col-lg-9">
-              <div class="input-group">
-                <input type="text" class="form-control" id="jc-bulk-value">
-                <span class="input-group-btn">
-                  <button type="button" class="btn btn-primary" id="jc-bulk-apply"><i class="icon-bolt"></i> {l s='Aplicar' mod='josracombinaciones'}</button>
-                </span>
-              </div>
-              <p class="help-block" id="jc-bulk-help"></p>
-            </div>
-          </div>
+        <div class="jc-bulk-label"><strong>{l s='Datos' mod='josracombinaciones'}</strong></div>
+        <div class="jc-bulk-data">
+          <select class="form-control input-sm" id="jc-bulk-field" title="{l s='Campo' mod='josracombinaciones'}"></select>
+          <select class="form-control input-sm" id="jc-bulk-mode" title="{l s='Operación' mod='josracombinaciones'}"></select>
+          <input type="text" class="form-control input-sm" id="jc-bulk-value" placeholder="{l s='Valor' mod='josracombinaciones'}">
+          <button type="button" class="btn btn-primary btn-sm" id="jc-bulk-apply"><i class="icon-bolt"></i> {l s='Aplicar' mod='josracombinaciones'}</button>
         </div>
+        <p class="help-block" id="jc-bulk-help"></p>
+      </div>
+    </div>
+  </div>
+
+  {* Selección de combinaciones (justo encima de la tabla) *}
+  <div class="panel">
+    <div class="panel-heading" title="{l s='Elige un valor (por ejemplo Color = Rojo) y se marcan todas las combinaciones que lo llevan. Todo lo que apliques en la asignación rápida afecta solo a las marcadas.' mod='josracombinaciones'}">
+      <i class="icon-check-square-o"></i> {l s='Seleccionar combinaciones' mod='josracombinaciones'}
+      <span class="badge" id="jc-sel-count">0</span>
+      <small class="text-muted">&nbsp;{l s='lo que apliques arriba afecta solo a las marcadas' mod='josracombinaciones'}</small>
+    </div>
+    <div class="jc-select-bar">
+      <div class="form-inline" id="jc-attr-filters"></div>
+      <div class="btn-group">
+        <button type="button" class="btn btn-default btn-sm" data-jc-select="all"><i class="icon-check"></i> {l s='Todas' mod='josracombinaciones'}</button>
+        <button type="button" class="btn btn-default btn-sm" data-jc-select="none"><i class="icon-check-empty"></i> {l s='Ninguna' mod='josracombinaciones'}</button>
+        <button type="button" class="btn btn-default btn-sm" data-jc-select="invert"><i class="icon-exchange"></i> {l s='Invertir' mod='josracombinaciones'}</button>
+        <button type="button" class="btn btn-default btn-sm" data-jc-select="nophoto"><i class="icon-picture"></i> {l s='Las que no tienen foto' mod='josracombinaciones'}</button>
       </div>
     </div>
   </div>
@@ -125,6 +107,10 @@
       <table class="table table-condensed jc-grid" id="jc-grid"></table>
     </div>
     <p class="help-block" id="jc-grid-help"></p>
+    <div id="jc-messages-bottom"></div>
+    <div class="panel-footer clearfix">
+      {$smarty.capture.jc_save_buttons nofilter}
+    </div>
   </div>
 </div>
 

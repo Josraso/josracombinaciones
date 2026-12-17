@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.1 — 2026-12-17 (beta)
+- "Seleccionar combinaciones" pasa a estar justo encima de la tabla de combinaciones.
+- Pantalla del producto más compacta: bloques más bajos, fotos más pequeñas, asignación de datos en una sola línea y ayudas al pasar el ratón, para que se vea casi todo sin bajar.
+- Los botones Guardar cambios, Descartar y Guardar y siguiente salen también debajo de la tabla, y los avisos del guardado aparecen junto al botón pulsado.
+- Se pueden soltar fotos para subirlas en todo el bloque de fotos.
+
 ## 0.3.0 — 2026-12-17 (beta)
 - Impacto en precio con IVA y sin IVA, en dos columnas: escribes en cualquiera y la otra se calcula sola.
 - El precio final indica cuál es sin IVA y cuál con IVA.

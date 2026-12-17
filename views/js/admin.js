@@ -36,6 +36,11 @@
 
   function $(id) { return document.getElementById(id); }
 
+  function each(sel, fn) {
+    var list = document.querySelectorAll(sel);
+    for (var i = 0; i < list.length; i++) { fn(list[i]); }
+  }
+
   function esc(s) {
     return String(s === null || s === undefined ? '' : s)
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
@@ -131,7 +136,7 @@
 
   function message(type, lines) {
     if (!lines || !lines.length) { return; }
-    var box = $('jc-messages');
+    var box = $(S.msgBox || 'jc-messages');
     var cls = type === 'error' ? 'alert-danger' : (type === 'warning' ? 'alert-warning' : 'alert-success');
     var html = '<div class="alert ' + cls + '"><button type="button" class="close" data-dismiss="alert">&times;</button>';
     if (lines.length === 1) {
@@ -145,7 +150,10 @@
     for (var i = 4; i < alerts.length; i++) { alerts[i].parentNode.removeChild(alerts[i]); }
   }
 
-  function clearMessages() { $('jc-messages').innerHTML = ''; }
+  function clearMessages() {
+    $('jc-messages').innerHTML = '';
+    $('jc-messages-bottom').innerHTML = '';
+  }
 
   function ajax(action, fd) {
     fd = fd || new FormData();
@@ -788,11 +796,10 @@
 
   function updateCounters() {
     var n = dirtyCount();
-    $('jc-dirty-count').textContent = n;
-    $('jc-save').disabled = !n || S.busy;
-    $('jc-discard').disabled = !n || S.busy;
-    var sn = $('jc-save-next');
-    if (sn) { sn.disabled = S.busy; }
+    each('.jc-dirty-count', function (el) { el.textContent = n; });
+    each('.jc-btn-save', function (el) { el.disabled = !n || S.busy; });
+    each('.jc-btn-discard', function (el) { el.disabled = !n || S.busy; });
+    each('.jc-btn-save-next', function (el) { el.disabled = S.busy; });
     $('jc-sel-count').textContent = selectedCombos().length + ' / ' + S.combos.length;
     $('jc-combo-count').textContent = S.combos.length;
     var info = (T.base || '')
@@ -863,15 +870,27 @@
     bindGrid();
     renderAll();
 
-    $('jc-save').addEventListener('click', function () { save(null); });
-    var sn = $('jc-save-next');
-    if (sn) {
-      sn.addEventListener('click', function () { save(sn.getAttribute('data-next')); });
-    }
-    $('jc-discard').addEventListener('click', function () {
-      S.combos = S.combos.map(function (c) { return copyCombo(S.orig[c.id] || c); });
-      S.defaultId = S.origDefault;
-      renderGrid();
+    // Los avisos del guardado salen junto al botón pulsado (arriba o abajo)
+    each('.jc-btn-save, .jc-btn-save-next, .jc-btn-discard', function (el) {
+      el.addEventListener('click', function () {
+        S.msgBox = el.closest('.panel-footer') ? 'jc-messages-bottom' : 'jc-messages';
+      }, true);
+    });
+    document.addEventListener('click', function (e) {
+      if (!e.target.closest('.jc-btn-save, .jc-btn-save-next, .jc-btn-discard')) { S.msgBox = 'jc-messages'; }
+    }, true);
+    each('.jc-btn-save', function (el) {
+      el.addEventListener('click', function () { save(null); });
+    });
+    each('.jc-btn-save-next', function (el) {
+      el.addEventListener('click', function () { save(el.getAttribute('data-next')); });
+    });
+    each('.jc-btn-discard', function (el) {
+      el.addEventListener('click', function () {
+        S.combos = S.combos.map(function (c) { return copyCombo(S.orig[c.id] || c); });
+        S.defaultId = S.origDefault;
+        renderGrid();
+      });
     });
 
     document.querySelectorAll('#jc-tabs [data-jc-tab]').forEach(function (a) {

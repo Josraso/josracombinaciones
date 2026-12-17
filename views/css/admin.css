@@ -1,23 +1,21 @@
 /* josracombinaciones - solo lo imprescindible, el resto es Bootstrap del back-office */
 .jc-list .jc-thumb-cell img { width: 45px; height: auto; }
 .jc-row-link { cursor: pointer; }
-.jc-gallery { display: flex; flex-wrap: wrap; gap: 8px; min-height: 40px; }
-.jc-gal-item { position: relative; width: 98px; border: 2px solid #ddd; border-radius: 4px; padding: 2px; background: #fff; cursor: move; text-align: center; }
+.jc-gallery { display: flex; flex-wrap: wrap; gap: 6px; min-height: 30px; }
+.jc-gal-item { position: relative; width: 74px; border: 2px solid #ddd; border-radius: 4px; padding: 2px; background: #fff; cursor: move; text-align: center; }
 .jc-gal-item img { width: 100%; height: auto; display: block; }
 .jc-gal-item.jc-cover { border-color: #25b9d7; }
 .jc-gal-item.jc-dragging { opacity: .4; }
 .jc-gal-item .jc-star { position: absolute; top: 0; right: 0; padding: 2px 5px; color: #f0ad4e; font-size: 16px; }
 .jc-gal-id { font-size: 11px; color: #888; }
-.jc-upload { margin-top: 12px; padding: 12px; border: 2px dashed #ccc; border-radius: 4px; text-align: center; }
-.jc-upload.jc-drop-over { border-color: #25b9d7; background: #f0fbfd; }
 .jc-attr-group { margin-right: 15px; margin-bottom: 6px; }
 .jc-attr-group label { margin-right: 5px; }
 .jc-bulk-images { display: flex; flex-wrap: wrap; gap: 6px; }
-.jc-bimg { position: relative; width: 64px; border: 2px solid #ddd; border-radius: 4px; padding: 2px; cursor: pointer; margin: 0; }
+.jc-bimg { position: relative; width: 52px; border: 2px solid #ddd; border-radius: 4px; padding: 2px; cursor: pointer; margin: 0; }
 .jc-bimg img { width: 100%; height: auto; display: block; }
 .jc-bimg input { position: absolute; top: 2px; left: 4px; margin: 0; }
 .jc-bimg.jc-on { border-color: #25b9d7; }
-.jc-grid-wrap { overflow: auto; max-height: 75vh; }
+.jc-grid-wrap { overflow: auto; max-height: 65vh; }
 .jc-grid thead th { position: sticky; top: 0; background: #fff; z-index: 2; }
 .jc-grid .jc-sel-cell { width: 30px; }
 .jc-grid .jc-label-cell { position: sticky; left: 0; background: #fff; z-index: 1; white-space: nowrap; min-width: 160px; }
@@ -37,3 +35,22 @@
 .jc-grid input.form-control.jc-txt { width: 170px !important; }
 .jc-grid input.form-control.jc-ean { width: 150px !important; }
 .jc-grid .jc-final { white-space: nowrap; }
+
+/* Pantalla compacta: que quepa casi todo sin hacer scroll */
+#jc-app.jc-compact .panel { padding: 8px 12px; margin-bottom: 10px; }
+#jc-app.jc-compact .panel-heading { height: auto; line-height: 1.4; padding: 4px 0 6px; margin: 0 0 8px; font-size: 13px; }
+#jc-app.jc-compact .panel-heading .panel-heading-action { margin-top: -2px; }
+#jc-app.jc-compact .panel-footer { padding: 8px 0 0; margin: 8px 0 0; height: auto; }
+#jc-app.jc-compact .help-block { margin: 4px 0 0; font-size: 12px; }
+#jc-app.jc-compact .nav-tabs { margin-bottom: 4px; }
+#jc-app.jc-compact .nav-tabs > li > a { padding: 5px 12px; }
+#jc-app.jc-compact .btn-toolbar { margin: 0; }
+#jc-app.jc-compact #jc-drop.jc-drop-over { outline: 2px dashed #25b9d7; background: #f0fbfd; }
+.jc-bulk-label { margin-bottom: 4px; cursor: help; }
+.jc-mt { margin-top: 6px; }
+.jc-bulk-data { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.jc-bulk-data select { width: auto !important; max-width: 220px; }
+.jc-bulk-data input { width: 140px !important; }
+.jc-select-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.jc-select-bar .jc-attr-group { margin: 0 10px 0 0; }
+#jc-messages .alert, #jc-messages-bottom .alert { margin: 8px 0 0; padding: 6px 30px 6px 12px; }
