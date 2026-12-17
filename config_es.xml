@@ -2,7 +2,7 @@
 <module>
     <name>josracombinaciones</name>
     <displayName><![CDATA[Asignación rápida de combinaciones]]></displayName>
-    <version><![CDATA[0.4.1]]></version>
+    <version><![CDATA[0.4.2]]></version>
     <description><![CDATA[Asigna fotos, peso, precio, stock, referencias y EAN a las combinaciones de forma rápida y masiva.]]></description>
     <author><![CDATA[josra]]></author>
     <tab><![CDATA[administration]]></tab>

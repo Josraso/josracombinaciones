@@ -362,36 +362,98 @@
   /*  Selección por atributo                                          */
   /* ---------------------------------------------------------------- */
 
+  // Filtro por atributo con varios valores: dentro de un grupo vale cualquiera (O), entre grupos todos (Y)
+  function chosen(gid) {
+    var set = S.attrFilter[gid] || {};
+    return Object.keys(set).filter(function (k) { return set[k]; }).map(function (k) { return parseInt(k, 10); });
+  }
+
+  function ddLabel(g) {
+    var ids = chosen(g.id);
+    if (!ids.length) { return esc(T.any); }
+    var names = g.values.filter(function (v) { return ids.indexOf(v.id) !== -1; }).map(function (v) { return v.name; });
+    var txt = names.slice(0, 3).join(', ') + (names.length > 3 ? '…' : '');
+    return esc(txt) + ' <span class="badge">' + names.length + '</span>';
+  }
+
   function renderAttrFilters() {
     var box = $('jc-attr-filters');
     box.innerHTML = S.groups.map(function (g) {
-      var opts = '<option value="0">' + esc(T.any) + '</option>' + g.values.map(function (v) {
-        return '<option value="' + v.id + '"' + (S.attrFilter[g.id] === v.id ? ' selected' : '') + '>' + esc(v.name) + '</option>';
+      var ids = chosen(g.id);
+      var items = g.values.map(function (v) {
+        return '<label class="jc-dd-item"><input type="checkbox" data-group="' + g.id + '" data-value="' + v.id + '"' +
+          (ids.indexOf(v.id) !== -1 ? ' checked' : '') + '> ' + esc(v.name) + '</label>';
       }).join('');
       return '<div class="form-group jc-attr-group"><label>' + esc(g.name) + '</label> ' +
-        '<select class="form-control" data-group="' + g.id + '">' + opts + '</select></div>';
+        '<div class="jc-dd" data-dd="' + g.id + '">' +
+        '<button type="button" class="btn btn-default jc-dd-btn" data-dd-toggle="' + g.id + '"><span class="jc-dd-label">' + ddLabel(g) + '</span> <i class="icon-caret-down"></i></button>' +
+        '<div class="jc-dd-menu">' +
+        '<div class="jc-dd-actions"><a href="#" data-dd-all="' + g.id + '">' + esc(T.all) + '</a> · <a href="#" data-dd-none="' + g.id + '">' + esc(T.none) + '</a></div>' +
+        items + '</div></div></div>';
     }).join(' ');
   }
 
+  function refreshDdLabel(gid) {
+    var g = S.groups.filter(function (x) { return String(x.id) === String(gid); })[0];
+    var el = document.querySelector('[data-dd="' + gid + '"] .jc-dd-label');
+    if (g && el) { el.innerHTML = ddLabel(g); }
+  }
+
   function applyAttrFilter() {
-    var keys = Object.keys(S.attrFilter).filter(function (k) { return S.attrFilter[k]; });
+    var keys = Object.keys(S.attrFilter).filter(function (k) { return chosen(k).length; });
     S.selected = {};
     if (!keys.length) { return; }
     S.combos.forEach(function (c) {
       var ok = keys.every(function (gid) {
-        return c.attrs.some(function (a) { return a.group === parseInt(gid, 10) && a.id === S.attrFilter[gid]; });
+        var ids = chosen(gid);
+        return c.attrs.some(function (a) { return a.group === parseInt(gid, 10) && ids.indexOf(a.id) !== -1; });
       });
       if (ok) { S.selected[c.id] = true; }
     });
   }
 
   function bindSelection() {
-    $('jc-attr-filters').addEventListener('change', function (e) {
-      var sel = e.target.closest('select[data-group]');
-      if (!sel) { return; }
-      S.attrFilter[sel.getAttribute('data-group')] = parseInt(sel.value, 10) || 0;
+    var box = $('jc-attr-filters');
+    box.addEventListener('change', function (e) {
+      var cb = e.target.closest('input[data-group]');
+      if (!cb) { return; }
+      var gid = cb.getAttribute('data-group');
+      S.attrFilter[gid] = S.attrFilter[gid] || {};
+      S.attrFilter[gid][cb.getAttribute('data-value')] = cb.checked;
+      refreshDdLabel(gid);
       applyAttrFilter();
       renderGrid();
+    });
+    box.addEventListener('click', function (e) {
+      var t = e.target.closest('[data-dd-toggle]');
+      if (t) {
+        var dd = t.closest('.jc-dd');
+        var open = dd.classList.contains('open');
+        each('.jc-dd.open', function (el) { el.classList.remove('open'); });
+        if (!open) { dd.classList.add('open'); }
+        return;
+      }
+      var all = e.target.closest('[data-dd-all]');
+      var none = e.target.closest('[data-dd-none]');
+      if (all || none) {
+        e.preventDefault();
+        var gid = (all || none).getAttribute(all ? 'data-dd-all' : 'data-dd-none');
+        S.attrFilter[gid] = {};
+        if (all) {
+          S.groups.forEach(function (g) {
+            if (String(g.id) === String(gid)) { g.values.forEach(function (v) { S.attrFilter[gid][v.id] = true; }); }
+          });
+        }
+        var cbs = document.querySelectorAll('[data-dd="' + gid + '"] input[data-group]');
+        for (var i = 0; i < cbs.length; i++) { cbs[i].checked = !!all; }
+        refreshDdLabel(gid);
+        applyAttrFilter();
+        renderGrid();
+      }
+    });
+    // Cerrar el desplegable al hacer clic fuera
+    document.addEventListener('click', function (e) {
+      if (!e.target.closest('.jc-dd')) { each('.jc-dd.open', function (el) { el.classList.remove('open'); }); }
     });
     document.querySelectorAll('[data-jc-select]').forEach(function (b) {
       b.addEventListener('click', function () {

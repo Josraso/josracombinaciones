@@ -128,6 +128,8 @@
     badEan: "{l s='El EAN13 solo admite números, hasta 13 cifras.' mod='josracombinaciones' js=1}",
     serverError: "{l s='El servidor no ha respondido bien (%s). Revisa el registro de errores de PHP; los cambios no se han guardado.' mod='josracombinaciones' js=1}",
     any: "{l s='— cualquiera —' mod='josracombinaciones' js=1}",
+    all: "{l s='Todos' mod='josracombinaciones' js=1}",
+    none: "{l s='Ninguno' mod='josracombinaciones' js=1}",
     combination: "{l s='Combinación' mod='josracombinaciones' js=1}",
     defaultCol: "{l s='Por defecto' mod='josracombinaciones' js=1}",
     noImages: "{l s='Este producto aún no tiene fotos. Súbelas arriba y aparecerán aquí como columnas.' mod='josracombinaciones' js=1}",

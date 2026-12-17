@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.4.2 — 2026-12-17 (beta)
+- "Seleccionar combinaciones": en cada atributo se pueden marcar varios valores a la vez (por ejemplo Talla S y M, Color Rojo y Azul). Dentro de un atributo vale cualquiera de los marcados; entre atributos, tienen que cumplirse todos. Con "Todos" y "Ninguno" en cada desplegable.
+
 ## 0.4.1 — 2026-12-17 (beta)
 - Arreglado: los avisos mostraban `&quot;` en lugar de comillas (por ejemplo al cambiar un atributo).
 - Borrar combinaciones desde la pantalla: una a una con la papelera de cada fila o todas las seleccionadas con "Borrar seleccionadas". Se borran con el mismo método que la ficha de producto de PrestaShop (stock, precios específicos, fotos asignadas, carritos y packs) y se elige otra combinación por defecto si hace falta. Queda apuntado en Registros.

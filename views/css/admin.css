@@ -61,3 +61,11 @@
 .jc-chattr-group select { display: inline-block; width: auto !important; }
 .jc-chattr-box .help-block { flex-basis: 100%; }
 .jc-del-btn { margin-left: 2px; padding: 0 5px; color: #c05c67; }
+.jc-dd { position: relative; display: inline-block; }
+.jc-dd-btn { min-width: 160px; text-align: left; }
+.jc-dd-btn .icon-caret-down { float: right; margin-top: 3px; }
+.jc-dd-menu { display: none; position: absolute; top: 100%; left: 0; z-index: 1000; min-width: 200px; max-height: 320px; overflow-y: auto; background: #fff; border: 1px solid #ccc; border-radius: 4px; box-shadow: 0 4px 12px rgba(0,0,0,.15); padding: 6px 0; }
+.jc-dd.open .jc-dd-menu { display: block; }
+.jc-dd-item { display: block; font-weight: normal; margin: 0; padding: 3px 12px; cursor: pointer; white-space: nowrap; }
+.jc-dd-item:hover { background: #f0fbfd; }
+.jc-dd-actions { padding: 2px 12px 6px; border-bottom: 1px solid #eee; margin-bottom: 4px; font-size: 12px; }
