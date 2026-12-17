@@ -90,6 +90,7 @@
         <button type="button" class="btn btn-default btn-sm" data-jc-select="invert"><i class="icon-exchange"></i> {l s='Invertir' mod='josracombinaciones'}</button>
         <button type="button" class="btn btn-default btn-sm" data-jc-select="nophoto"><i class="icon-picture"></i> {l s='Las que no tienen foto' mod='josracombinaciones'}</button>
       </div>
+      <button type="button" class="btn btn-danger btn-sm" data-jc-select="delete"><i class="icon-trash"></i> {l s='Borrar seleccionadas' mod='josracombinaciones'}</button>
     </div>
   </div>
 
@@ -165,6 +166,8 @@
     finalHelp: "{l s='Calcula el impacto para que el precio final quede en este valor.' mod='josracombinaciones' js=1}",
     stockHelp: "{l s='Cada cambio de stock se registra como movimiento de stock.' mod='josracombinaciones' js=1}",
     selectRow: "{l s='Seleccionar' mod='josracombinaciones' js=1}",
+    deleteOne: "{l s='Borrar esta combinación' mod='josracombinaciones' js=1}",
+    deleteConfirm: "{l s='¿Borrar %d combinaciones? Se borran con su stock, precios específicos y fotos asignadas, como desde la ficha del producto. No se puede deshacer. Los pedidos antiguos no cambian.' mod='josracombinaciones' js=1}",
     changeAttr: "{l s='Cambiar atributo' mod='josracombinaciones' js=1}",
     changeAttrShort: "{l s='Cambiar' mod='josracombinaciones' js=1}",
     changeAttrApply: "{l s='Cambiar valor' mod='josracombinaciones' js=1}",

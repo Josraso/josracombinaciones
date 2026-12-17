@@ -406,6 +406,11 @@
           S.combos.forEach(function (c) {
             if (S.selected[c.id]) { delete S.selected[c.id]; } else { S.selected[c.id] = true; }
           });
+        } else if (what === 'delete') {
+          var sel = selectedCombos().map(function (c) { return c.id; });
+          if (!sel.length) { message('warning', [T.noSelection]); return; }
+          deleteCombos(sel);
+          return;
         } else if (what === 'nophoto') {
           S.selected = {};
           S.combos.forEach(function (c) { if (!c.images.length) { S.selected[c.id] = true; } });
@@ -581,6 +586,7 @@
       '<td class="jc-label-cell' + (dirty ? ' jc-dirty' : '') + '"><strong>' + esc(c.label) + '</strong> <small class="text-muted">#' + c.id + '</small>' +
       (o && !c.images.length ? ' <i class="icon-picture text-danger" title="sin foto"></i>' : '') +
       ' <button type="button" class="btn btn-default btn-xs jc-chattr-btn' + (S.chattr === c.id ? ' active' : '') + '" data-chattr="' + c.id + '" title="' + esc(T.changeAttr) + '"><i class="icon-exchange"></i> ' + esc(T.changeAttrShort) + '</button>' +
+      ' <button type="button" class="btn btn-default btn-xs jc-del-btn" data-del="' + c.id + '" title="' + esc(T.deleteOne) + '"><i class="icon-trash"></i></button>' +
       '</td>' +
       '<td class="text-center"><input type="radio" name="jc_default" data-default="' + c.id + '"' + (S.defaultId === c.id ? ' checked' : '') + '></td>';
   }
@@ -682,6 +688,31 @@
     }).catch(handleError).then(function () { busy(false); S.msgBox = 'jc-messages'; });
   }
 
+  function deleteCombos(ids) {
+    if (S.busy || !ids.length) { return; }
+    var names = ids.map(function (id) { var c = comboById(id); return c ? c.label : '#' + id; });
+    var msg = (T.deleteConfirm || '%d').replace('%d', ids.length) + '\n\n' + names.slice(0, 15).join('\n') + (names.length > 15 ? '\n…' : '');
+    if (!window.confirm(msg)) { return; }
+    var fd = new FormData();
+    ids.forEach(function (id) { fd.append('ids[]', id); });
+    S.msgBox = 'jc-messages-bottom';
+    busy(true);
+    ajax('delete', fd).then(function (res) {
+      ids.forEach(function (id) { delete S.selected[id]; });
+      if (res.data) {
+        loadData(res.data, true);
+        renderAll();
+      } else if (res.ok) {
+        // Ya no le quedan combinaciones: vuelve al listado
+        window.onbeforeunload = null;
+        window.location.href = D.list_url;
+        return;
+      }
+      message('success', res.messages);
+      message('error', res.errors);
+    }).catch(handleError).then(function () { busy(false); S.msgBox = 'jc-messages'; });
+  }
+
   function inputCell(c, field, value, cls) {
     var o = S.orig[c.id];
     var dirty = false;
@@ -719,6 +750,11 @@
     var tbl = $('jc-grid');
 
     tbl.addEventListener('click', function (e) {
+      var del = e.target.closest('[data-del]');
+      if (del) {
+        deleteCombos([parseInt(del.getAttribute('data-del'), 10)]);
+        return;
+      }
       var chb = e.target.closest('[data-chattr]');
       if (chb) {
         var cid = parseInt(chb.getAttribute('data-chattr'), 10);

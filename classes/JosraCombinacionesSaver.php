@@ -22,9 +22,10 @@ class JosraCombinacionesSaver
         $this->context = $context;
     }
 
+    /** Texto traducido en limpio (Module::l lo devuelve escapado para HTML y el JS ya escapa al pintar) */
     protected function l($s)
     {
-        return $this->module->l($s, 'josracombinacionessaver');
+        return html_entity_decode($this->module->l($s, 'josracombinacionessaver'), ENT_QUOTES, 'UTF-8');
     }
 
     protected function productImageIds($idProduct)
@@ -318,6 +319,107 @@ class JosraCombinacionesSaver
         return ['ok' => true, 'errors' => [], 'messages' => [sprintf($this->l('Combinación #%d cambiada: "%s" ahora es "%s". Stock, precios, referencias, fotos y pedidos se conservan.'), $idPa, $before, $after)]];
     }
 
+    /**
+     * Borra combinaciones con el mismo método que PrestaShop:
+     * - PS 8.1+: comando nativo BulkDeleteCombinationCommand (el que usa la ficha de producto).
+     * - Versiones anteriores, o si el comando no está disponible: Product::deleteAttributeCombination(),
+     *   el método clásico de la ficha (hook deleteProductAttribute, Combination::delete() con su stock,
+     *   precios específicos, fotos asignadas, carritos y packs, y reglas de catálogo).
+     * En ambos casos PrestaShop vuelve a elegir la combinación por defecto si se borra la que lo era.
+     */
+    public function deleteCombinations($idProduct, array $ids)
+    {
+        $idProduct = (int) $idProduct;
+        $ids = array_values(array_unique(array_filter(array_map('intval', $ids))));
+        if (!$ids) {
+            return $this->fail($this->l('No has marcado ninguna combinación para borrar.'));
+        }
+
+        $db = Db::getInstance();
+        $valid = $db->executeS('SELECT id_product_attribute FROM `' . _DB_PREFIX_ . 'product_attribute`
+            WHERE id_product = ' . $idProduct . ' AND id_product_attribute IN (' . implode(',', $ids) . ')');
+        $valid = is_array($valid) ? array_map('intval', array_column($valid, 'id_product_attribute')) : [];
+        $errors = [];
+        foreach (array_diff($ids, $valid) as $missing) {
+            $errors[] = sprintf($this->l('La combinación #%d ya no existe o no es de este producto; se ha saltado.'), $missing);
+        }
+        if (!$valid) {
+            return ['ok' => false, 'errors' => $errors, 'messages' => []];
+        }
+
+        $labels = [];
+        foreach ($valid as $id) {
+            $labels[$id] = $this->comboLabel($id);
+        }
+
+        // 1) Comando nativo de PS 8.1+
+        $cmdClass = 'PrestaShop\\PrestaShop\\Core\\Domain\\Product\\Combination\\Command\\BulkDeleteCombinationCommand';
+        $shopClass = 'PrestaShop\\PrestaShop\\Core\\Domain\\Shop\\ValueObject\\ShopConstraint';
+        if (version_compare(_PS_VERSION_, '8.1.0', '>=') && class_exists($cmdClass) && class_exists($shopClass) && class_exists('PrestaShop\\PrestaShop\\Adapter\\SymfonyContainer')) {
+            try {
+                $container = call_user_func(['PrestaShop\\PrestaShop\\Adapter\\SymfonyContainer', 'getInstance']);
+                if ($container && $container->has('prestashop.core.command_bus')) {
+                    $constraint = Shop::getContext() == Shop::CONTEXT_ALL
+                        ? call_user_func([$shopClass, 'allShops'])
+                        : call_user_func([$shopClass, 'shop'], (int) $this->context->shop->id);
+                    $container->get('prestashop.core.command_bus')->handle(new $cmdClass($idProduct, $valid, $constraint));
+                }
+            } catch (Exception $e) {
+                // Lo que no haya podido borrar el comando lo intenta el método clásico de abajo
+            } catch (Throwable $e) {
+            }
+        }
+
+        // 2) Método clásico para lo que quede (o en versiones anteriores)
+        $left = $db->executeS('SELECT id_product_attribute FROM `' . _DB_PREFIX_ . 'product_attribute`
+            WHERE id_product = ' . $idProduct . ' AND id_product_attribute IN (' . implode(',', $valid) . ')');
+        $left = is_array($left) ? array_map('intval', array_column($left, 'id_product_attribute')) : [];
+        if ($left) {
+            $product = new Product($idProduct);
+            foreach ($left as $id) {
+                try {
+                    if (!$product->deleteAttributeCombination($id)) {
+                        $errors[] = sprintf($this->l('%s (#%d): PrestaShop no ha podido borrarla.'), $labels[$id], $id);
+                    }
+                } catch (Exception $e) {
+                    $errors[] = sprintf($this->l('%s (#%d): no se ha podido borrar (%s).'), $labels[$id], $id, $e->getMessage());
+                }
+            }
+            Product::updateDefaultAttribute($idProduct);
+        }
+
+        $still = $db->executeS('SELECT id_product_attribute FROM `' . _DB_PREFIX_ . 'product_attribute`
+            WHERE id_product = ' . $idProduct . ' AND id_product_attribute IN (' . implode(',', $valid) . ')');
+        $still = is_array($still) ? array_map('intval', array_column($still, 'id_product_attribute')) : [];
+        $deleted = array_diff($valid, $still);
+
+        $employee = $this->context->employee;
+        $who = $employee ? trim($employee->firstname . ' ' . $employee->lastname) . ' (#' . (int) $employee->id . ')' : '?';
+        foreach ($deleted as $id) {
+            PrestaShopLogger::addLog(
+                sprintf('josracombinaciones: producto #%d, combinación #%d "%s" borrada por %s', $idProduct, $id, $labels[$id], $who),
+                1,
+                null,
+                'Combination',
+                $id,
+                true,
+                $employee ? (int) $employee->id : null
+            );
+        }
+
+        $messages = [];
+        if ($deleted) {
+            $this->afterAttributeChange($idProduct, 0, []);
+            $names = [];
+            foreach ($deleted as $id) {
+                $names[] = $labels[$id];
+            }
+            $messages[] = sprintf($this->l('%d combinaciones borradas: %s.'), count($deleted), implode('; ', $names));
+        }
+
+        return ['ok' => empty($errors), 'errors' => $errors, 'messages' => $messages];
+    }
+
     protected function fail($msg)
     {
         return ['ok' => false, 'errors' => [$msg], 'messages' => []];
@@ -340,7 +442,9 @@ class JosraCombinacionesSaver
         }
 
         try {
-            Hook::exec('actionAttributeCombinationSave', ['id_product_attribute' => (int) $idPa, 'id_attributes' => $attributeIds]);
+            if ($idPa) {
+                Hook::exec('actionAttributeCombinationSave', ['id_product_attribute' => (int) $idPa, 'id_attributes' => $attributeIds]);
+            }
         } catch (Exception $e) {
             // un módulo de terceros no debe deshacer el cambio
         }

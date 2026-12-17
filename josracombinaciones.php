@@ -21,7 +21,7 @@ class Josracombinaciones extends Module
     {
         $this->name = 'josracombinaciones';
         $this->tab = 'administration';
-        $this->version = '0.4.0';
+        $this->version = '0.4.1';
         $this->author = 'josra';
         $this->need_instance = 0;
         $this->bootstrap = true;
@@ -252,6 +252,12 @@ class Josracombinaciones extends Module
         return $this->context->smarty->fetch(_PS_MODULE_DIR_ . $this->name . '/views/templates/admin/list.tpl');
     }
 
+    /** Texto traducido sin escapar, para pasarlo al JS (que escapa al pintar) */
+    protected function lJs($s)
+    {
+        return html_entity_decode($this->l($s), ENT_QUOTES, 'UTF-8');
+    }
+
     protected function listUrl(array $filters, $page)
     {
         return $this->getModuleUrl([
@@ -289,7 +295,7 @@ class Josracombinaciones extends Module
         $data['max_upload'] = (int) Tools::getMaxUploadSize();
         $data['stock_management'] = (bool) Configuration::get('PS_STOCK_MANAGEMENT');
         $data['currency_sign'] = $this->context->currency->sign;
-        $data['pattern_help'] = $this->l('Patrón: {REF} referencia del producto, {VALORES} valores de la combinación separados por guiones, {ID} ID de la combinación, {N} número correlativo. Ejemplo: {REF}-{VALORES}');
+        $data['pattern_help'] = $this->lJs('Patrón: {REF} referencia del producto, {VALORES} valores de la combinación separados por guiones, {ID} ID de la combinación, {N} número correlativo. Ejemplo: {REF}-{VALORES}');
 
         $json = json_encode($data, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
 
@@ -340,6 +346,10 @@ class Josracombinaciones extends Module
                     $attrs = Tools::getValue('attrs');
                     $result = $saver->changeAttributes($idProduct, (int) Tools::getValue('id_pa'), is_array($attrs) ? $attrs : []);
                     break;
+                case 'delete':
+                    $ids = Tools::getValue('ids');
+                    $result = $saver->deleteCombinations($idProduct, is_array($ids) ? $ids : []);
+                    break;
                 case 'cover':
                     $result = $saver->setCover($idProduct, (int) Tools::getValue('id_image'));
                     break;
@@ -357,6 +367,15 @@ class Josracombinaciones extends Module
             $result['data'] = $repo->getProductData($idProduct);
         } catch (Exception $e) {
             $result = ['ok' => false, 'errors' => [$e->getMessage()], 'messages' => []];
+        }
+
+        // $this->l() devuelve el texto escapado para HTML; el JS ya escapa al pintar, así que aquí va en limpio
+        foreach (['messages', 'errors'] as $k) {
+            if (isset($result[$k]) && is_array($result[$k])) {
+                foreach ($result[$k] as $i => $txt) {
+                    $result[$k][$i] = html_entity_decode((string) $txt, ENT_QUOTES, 'UTF-8');
+                }
+            }
         }
 
         header('Content-Type: application/json; charset=utf-8');

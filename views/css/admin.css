@@ -60,3 +60,4 @@
 .jc-chattr-group { font-weight: normal; margin: 0 6px 0 0; }
 .jc-chattr-group select { display: inline-block; width: auto !important; }
 .jc-chattr-box .help-block { flex-basis: 100%; }
+.jc-del-btn { margin-left: 2px; padding: 0 5px; color: #c05c67; }

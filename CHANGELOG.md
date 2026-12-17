@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.1 — 2026-12-17 (beta)
+- Arreglado: los avisos mostraban `&quot;` en lugar de comillas (por ejemplo al cambiar un atributo).
+- Borrar combinaciones desde la pantalla: una a una con la papelera de cada fila o todas las seleccionadas con "Borrar seleccionadas". Se borran con el mismo método que la ficha de producto de PrestaShop (stock, precios específicos, fotos asignadas, carritos y packs) y se elige otra combinación por defecto si hace falta. Queda apuntado en Registros.
+
 ## 0.4.0 — 2026-12-17 (beta)
 - Nuevo botón "Cambiar" en cada combinación para cambiar el valor de uno o varios de sus atributos (por ejemplo Color: Amarillo flúor → Rojo) sin crear una combinación nueva: se conservan stock, precio, referencia, EAN, fotos y pedidos.
 - No deja hacerlo si el producto ya tiene otra combinación con esos mismos valores, ni elegir un valor de otro grupo.
