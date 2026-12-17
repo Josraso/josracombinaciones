@@ -164,7 +164,13 @@
     mClear: "{l s='Vaciar' mod='josracombinaciones' js=1}",
     finalHelp: "{l s='Calcula el impacto para que el precio final quede en este valor.' mod='josracombinaciones' js=1}",
     stockHelp: "{l s='Cada cambio de stock se registra como movimiento de stock.' mod='josracombinaciones' js=1}",
-    selectRow: "{l s='Seleccionar' mod='josracombinaciones' js=1}"
+    selectRow: "{l s='Seleccionar' mod='josracombinaciones' js=1}",
+    changeAttr: "{l s='Cambiar atributo' mod='josracombinaciones' js=1}",
+    changeAttrShort: "{l s='Cambiar' mod='josracombinaciones' js=1}",
+    changeAttrApply: "{l s='Cambiar valor' mod='josracombinaciones' js=1}",
+    cancel: "{l s='Cancelar' mod='josracombinaciones' js=1}",
+    changeAttrHelp: "{l s='Se cambia al momento y se conserva la misma combinación: stock, precio, referencia, EAN, fotos y pedidos siguen igual. Los pedidos antiguos mantienen el texto que tenían. Si ya existe otra combinación con esos valores, no se deja.' mod='josracombinaciones' js=1}",
+    changeAttrConfirm: "{l s='¿Cambiar el valor de atributo de esta combinación? Se guarda al momento.' mod='josracombinaciones' js=1}"
   };
 </script>
 <script type="text/javascript" src="{$jc_js_url|escape:'html':'UTF-8'}"></script>

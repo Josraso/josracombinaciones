@@ -21,7 +21,7 @@ class Josracombinaciones extends Module
     {
         $this->name = 'josracombinaciones';
         $this->tab = 'administration';
-        $this->version = '0.3.1';
+        $this->version = '0.4.0';
         $this->author = 'josra';
         $this->need_instance = 0;
         $this->bootstrap = true;
@@ -335,6 +335,10 @@ class Josracombinaciones extends Module
                     break;
                 case 'upload':
                     $result = $saver->upload($idProduct, isset($_FILES['images']) ? $_FILES['images'] : null);
+                    break;
+                case 'changeattr':
+                    $attrs = Tools::getValue('attrs');
+                    $result = $saver->changeAttributes($idProduct, (int) Tools::getValue('id_pa'), is_array($attrs) ? $attrs : []);
                     break;
                 case 'cover':
                     $result = $saver->setCover($idProduct, (int) Tools::getValue('id_image'));

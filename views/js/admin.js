@@ -27,6 +27,8 @@
     attrFilter: {},
     bulkImgs: {},
     tab: 'photos',
+    chattr: 0,
+    groupValues: D.group_values || {},
     busy: false
   };
 
@@ -180,6 +182,7 @@
     S.product = data.product;
     S.images = data.images || [];
     S.groups = data.groups || [];
+    S.groupValues = data.group_values || S.groupValues || {};
     var validImg = {};
     S.images.forEach(function (im) { validImg[im.id] = true; });
 
@@ -576,7 +579,9 @@
     var dirty = isDirty(c);
     return '<td class="jc-sel-cell"><input type="checkbox" data-sel="' + c.id + '"' + (S.selected[c.id] ? ' checked' : '') + ' title="' + esc(T.selectRow) + '"></td>' +
       '<td class="jc-label-cell' + (dirty ? ' jc-dirty' : '') + '"><strong>' + esc(c.label) + '</strong> <small class="text-muted">#' + c.id + '</small>' +
-      (o && !c.images.length ? ' <i class="icon-picture text-danger" title="sin foto"></i>' : '') + '</td>' +
+      (o && !c.images.length ? ' <i class="icon-picture text-danger" title="sin foto"></i>' : '') +
+      ' <button type="button" class="btn btn-default btn-xs jc-chattr-btn' + (S.chattr === c.id ? ' active' : '') + '" data-chattr="' + c.id + '" title="' + esc(T.changeAttr) + '"><i class="icon-exchange"></i> ' + esc(T.changeAttrShort) + '</button>' +
+      '</td>' +
       '<td class="text-center"><input type="radio" name="jc_default" data-default="' + c.id + '"' + (S.defaultId === c.id ? ' checked' : '') + '></td>';
   }
 
@@ -603,7 +608,7 @@
           body += '<td class="text-center jc-img-cell' + (on ? ' jc-on' : '') + (on !== was ? ' jc-dirty' : '') + '" data-cell="' + im.id + '">' +
             '<input type="checkbox"' + (on ? ' checked' : '') + ' tabindex="-1"></td>';
         });
-        body += '</tr>';
+        body += '</tr>' + chattrRow(c);
       });
       $('jc-grid-help').textContent = S.images.length ? T.photosHelp : T.noImages;
     } else {
@@ -621,12 +626,60 @@
           inputCell(c, 'ean13', c.ean13, 'jc-ean') +
           inputCell(c, 'mpn', c.mpn, 'jc-txt') +
           inputCell(c, 'minimal_quantity', String(c.minimal_quantity), 'jc-num jc-small') +
-          '</tr>';
+          '</tr>' + chattrRow(c);
       });
       $('jc-grid-help').textContent = T.dataHelp;
     }
     tbl.innerHTML = head + '<tbody>' + body + '</tbody>';
     updateCounters();
+  }
+
+  function chattrRow(c) {
+    if (S.chattr !== c.id) { return ''; }
+    var html = '<tr class="jc-chattr-row" data-chattr-row="' + c.id + '"><td></td><td colspan="100"><div class="jc-chattr-box">' +
+      '<strong>' + esc(T.changeAttr) + ':</strong> ';
+    c.attrs.forEach(function (a) {
+      var vals = S.groupValues[a.group] || [];
+      html += '<label class="jc-chattr-group">' + esc(a.g_name || '') + ' ' +
+        '<select class="form-control input-sm" data-chattr-group="' + a.group + '">' +
+        vals.map(function (v) {
+          return '<option value="' + v.id + '"' + (v.id === a.id ? ' selected' : '') + '>' + esc(v.name) + (v.id === a.id ? ' ✓' : '') + '</option>';
+        }).join('') + '</select></label> ';
+    });
+    html += '<button type="button" class="btn btn-primary btn-sm" data-chattr-apply="' + c.id + '"><i class="icon-check"></i> ' + esc(T.changeAttrApply) + '</button> ' +
+      '<button type="button" class="btn btn-default btn-sm" data-chattr-cancel="1">' + esc(T.cancel) + '</button>' +
+      '<div class="help-block">' + esc(T.changeAttrHelp) + '</div></div></td></tr>';
+    return html;
+  }
+
+  function applyChattr(idPa) {
+    if (S.busy) { return; }
+    var row = document.querySelector('[data-chattr-row="' + idPa + '"]');
+    var c = comboById(idPa);
+    if (!row || !c) { return; }
+    var fd = new FormData();
+    fd.append('id_pa', idPa);
+    var changed = 0;
+    var sels = row.querySelectorAll('[data-chattr-group]');
+    for (var i = 0; i < sels.length; i++) {
+      var gid = parseInt(sels[i].getAttribute('data-chattr-group'), 10);
+      var aid = parseInt(sels[i].value, 10);
+      fd.append('attrs[' + gid + ']', aid);
+      c.attrs.forEach(function (a) { if (a.group === gid && a.id !== aid) { changed++; } });
+    }
+    if (!changed) { S.chattr = 0; renderGrid(); return; }
+    if (!window.confirm(T.changeAttrConfirm)) { return; }
+    S.msgBox = 'jc-messages-bottom';
+    busy(true);
+    ajax('changeattr', fd).then(function (res) {
+      if (res.ok) { S.chattr = 0; }
+      if (res.data) {
+        loadData(res.data, true);
+        renderAll();
+      }
+      message('success', res.messages);
+      message('error', res.errors);
+    }).catch(handleError).then(function () { busy(false); S.msgBox = 'jc-messages'; });
   }
 
   function inputCell(c, field, value, cls) {
@@ -666,6 +719,26 @@
     var tbl = $('jc-grid');
 
     tbl.addEventListener('click', function (e) {
+      var chb = e.target.closest('[data-chattr]');
+      if (chb) {
+        var cid = parseInt(chb.getAttribute('data-chattr'), 10);
+        S.chattr = S.chattr === cid ? 0 : cid;
+        renderGrid();
+        return;
+      }
+      var cha = e.target.closest('[data-chattr-apply]');
+      if (cha) {
+        applyChattr(parseInt(cha.getAttribute('data-chattr-apply'), 10));
+        return;
+      }
+      if (e.target.closest('[data-chattr-cancel]')) {
+        S.chattr = 0;
+        renderGrid();
+        return;
+      }
+      if (e.target.closest('.jc-chattr-row')) {
+        return;
+      }
       // Cabecera de una foto: ponerla o quitarla en las seleccionadas (o en todas)
       var th = e.target.closest('[data-col]');
       if (th) {

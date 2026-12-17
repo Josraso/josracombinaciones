@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.0 — 2026-12-17 (beta)
+- Nuevo botón "Cambiar" en cada combinación para cambiar el valor de uno o varios de sus atributos (por ejemplo Color: Amarillo flúor → Rojo) sin crear una combinación nueva: se conservan stock, precio, referencia, EAN, fotos y pedidos.
+- No deja hacerlo si el producto ya tiene otra combinación con esos mismos valores, ni elegir un valor de otro grupo.
+- Tras el cambio se refrescan las cachés del producto, el buscador y la navegación por capas (ps_facetedsearch), y queda apuntado en Parámetros avanzados > Registros con el producto, la combinación, el valor anterior, el nuevo y el empleado.
+- Los pedidos ya hechos no cambian: conservan el nombre de la combinación que tenían.
+
 ## 0.3.1 — 2026-12-17 (beta)
 - "Seleccionar combinaciones" pasa a estar justo encima de la tabla de combinaciones.
 - Pantalla del producto más compacta: bloques más bajos, fotos más pequeñas, asignación de datos en una sola línea y ayudas al pasar el ratón, para que se vea casi todo sin bajar.

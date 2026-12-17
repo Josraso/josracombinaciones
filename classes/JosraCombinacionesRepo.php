@@ -385,7 +385,22 @@ class JosraCombinacionesRepo
             return $a['pos'] - $b['pos'];
         });
 
+        // Todos los valores de cada grupo que usa el producto (para "Cambiar atributo")
+        $groupValues = [];
+        if ($groups) {
+            $vals = Db::getInstance()->executeS('SELECT a.id_attribute, a.id_attribute_group, al.name
+                FROM `' . $db . 'attribute` a
+                INNER JOIN `' . $db . 'attribute_shop` ash ON (ash.id_attribute = a.id_attribute AND ash.id_shop = ' . $this->idShop . ')
+                LEFT JOIN `' . $db . 'attribute_lang` al ON (al.id_attribute = a.id_attribute AND al.id_lang = ' . $this->idLang . ')
+                WHERE a.id_attribute_group IN (' . implode(',', array_map('intval', array_keys($groups))) . ')
+                ORDER BY a.position ASC, al.name ASC');
+            foreach ((is_array($vals) ? $vals : []) as $v) {
+                $groupValues[(int) $v['id_attribute_group']][] = ['id' => (int) $v['id_attribute'], 'name' => $v['name']];
+            }
+        }
+
         return [
+            'group_values' => $groupValues,
             'product' => [
                 'id' => $idProduct,
                 'name' => is_array($product->name) ? reset($product->name) : $product->name,

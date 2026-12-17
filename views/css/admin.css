@@ -54,3 +54,9 @@
 .jc-select-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 .jc-select-bar .jc-attr-group { margin: 0 10px 0 0; }
 #jc-messages .alert, #jc-messages-bottom .alert { margin: 8px 0 0; padding: 6px 30px 6px 12px; }
+.jc-chattr-btn { margin-left: 4px; padding: 0 5px; }
+.jc-grid tr.jc-chattr-row td { background: #fcf8e3 !important; }
+.jc-chattr-box { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; position: sticky; left: 0; }
+.jc-chattr-group { font-weight: normal; margin: 0 6px 0 0; }
+.jc-chattr-group select { display: inline-block; width: auto !important; }
+.jc-chattr-box .help-block { flex-basis: 100%; }

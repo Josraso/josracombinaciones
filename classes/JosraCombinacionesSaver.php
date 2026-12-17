@@ -198,6 +198,179 @@ class JosraCombinacionesSaver
     }
 
     /* ------------------------------------------------------------------ */
+    /*  Cambiar el valor de atributo de una combinación existente          */
+    /* ------------------------------------------------------------------ */
+
+    /**
+     * Cambia uno o varios valores de atributo de una combinación conservando su id_product_attribute
+     * (stock, precios, referencias, EAN, fotos y pedidos siguen enlazados).
+     *
+     * Los pedidos antiguos no cambian: OrderDetail guarda en product_name el nombre del producto con
+     * el texto de la combinación en el momento de la compra (classes/order/OrderDetail.php, create()).
+     *
+     * @param array $changes [id_attribute_group => id_attribute nuevo]
+     */
+    public function changeAttributes($idProduct, $idPa, array $changes)
+    {
+        $idProduct = (int) $idProduct;
+        $idPa = (int) $idPa;
+        $db = Db::getInstance();
+        $p = _DB_PREFIX_;
+
+        $owner = (int) $db->getValue('SELECT id_product FROM `' . $p . 'product_attribute` WHERE id_product_attribute = ' . $idPa);
+        if ($owner !== $idProduct) {
+            return $this->fail(sprintf($this->l('La combinación #%d ya no existe o no pertenece a este producto. Recarga la página.'), $idPa));
+        }
+
+        // Atributos actuales de la combinación, por grupo
+        $rows = $db->executeS('SELECT pac.id_attribute, a.id_attribute_group
+            FROM `' . $p . 'product_attribute_combination` pac
+            INNER JOIN `' . $p . 'attribute` a ON (a.id_attribute = pac.id_attribute)
+            WHERE pac.id_product_attribute = ' . $idPa);
+        $current = [];
+        foreach ((is_array($rows) ? $rows : []) as $r) {
+            $current[(int) $r['id_attribute_group']] = (int) $r['id_attribute'];
+        }
+
+        $replace = [];
+        foreach ($changes as $gid => $newAid) {
+            $gid = (int) $gid;
+            $newAid = (int) $newAid;
+            if (!isset($current[$gid])) {
+                return $this->fail($this->l('La combinación no tiene ese grupo de atributos; solo se puede cambiar el valor de un grupo que ya lleve.'));
+            }
+            if ($newAid === $current[$gid]) {
+                continue;
+            }
+            $newGroup = (int) $db->getValue('SELECT id_attribute_group FROM `' . $p . 'attribute` WHERE id_attribute = ' . $newAid);
+            if ($newGroup !== $gid) {
+                return $this->fail(sprintf($this->l('El valor elegido (#%d) no pertenece al mismo grupo de atributos que el que sustituye. No se ha cambiado nada.'), $newAid));
+            }
+            $replace[$current[$gid]] = $newAid;
+        }
+
+        if (!$replace) {
+            return ['ok' => true, 'errors' => [], 'messages' => [$this->l('No has cambiado ningún valor: la combinación se queda igual.')]];
+        }
+
+        // Conjunto resultante y comprobación de duplicados en el mismo producto
+        $result = [];
+        foreach ($current as $gid => $aid) {
+            $result[] = isset($replace[$aid]) ? $replace[$aid] : $aid;
+        }
+        sort($result);
+        $resultKey = implode(',', $result);
+
+        $others = $db->executeS('SELECT pac.id_product_attribute, GROUP_CONCAT(pac.id_attribute ORDER BY pac.id_attribute ASC SEPARATOR \',\') AS ids
+            FROM `' . $p . 'product_attribute_combination` pac
+            INNER JOIN `' . $p . 'product_attribute` pa ON (pa.id_product_attribute = pac.id_product_attribute)
+            WHERE pa.id_product = ' . $idProduct . ' AND pac.id_product_attribute <> ' . $idPa . '
+            GROUP BY pac.id_product_attribute');
+        foreach ((is_array($others) ? $others : []) as $o) {
+            if ((string) $o['ids'] === $resultKey) {
+                return $this->fail(sprintf(
+                    $this->l('No se puede: el producto ya tiene otra combinación con esos mismos atributos (%s, #%d). Cambia otro valor o borra antes la otra combinación.'),
+                    $this->comboLabel((int) $o['id_product_attribute']),
+                    (int) $o['id_product_attribute']
+                ));
+            }
+        }
+
+        $before = $this->comboLabel($idPa);
+
+        // Guardado en una transacción: o se cambian todos los valores o ninguno
+        $db->execute('START TRANSACTION');
+        try {
+            foreach ($replace as $oldAid => $newAid) {
+                $ok = $db->update(
+                    'product_attribute_combination',
+                    ['id_attribute' => (int) $newAid],
+                    'id_product_attribute = ' . $idPa . ' AND id_attribute = ' . (int) $oldAid
+                );
+                if (!$ok || (int) $db->Affected_Rows() !== 1) {
+                    throw new Exception(sprintf($this->l('la base de datos no ha aceptado el cambio del valor #%d (%s)'), (int) $oldAid, $db->getMsgError()));
+                }
+            }
+            $db->execute('COMMIT');
+        } catch (Exception $e) {
+            $db->execute('ROLLBACK');
+
+            return $this->fail(sprintf($this->l('No se ha cambiado nada: %s.'), $e->getMessage()));
+        }
+
+        $after = $this->comboLabel($idPa);
+
+        // Registro en el log de PrestaShop
+        $employee = $this->context->employee;
+        $who = $employee ? trim($employee->firstname . ' ' . $employee->lastname) . ' (#' . (int) $employee->id . ')' : '?';
+        PrestaShopLogger::addLog(
+            sprintf('josracombinaciones: producto #%d, combinación #%d: "%s" -> "%s" por %s', $idProduct, $idPa, $before, $after, $who),
+            1,
+            null,
+            'Combination',
+            $idPa,
+            true,
+            $employee ? (int) $employee->id : null
+        );
+
+        $this->afterAttributeChange($idProduct, $idPa, $result);
+
+        return ['ok' => true, 'errors' => [], 'messages' => [sprintf($this->l('Combinación #%d cambiada: "%s" ahora es "%s". Stock, precios, referencias, fotos y pedidos se conservan.'), $idPa, $before, $after)]];
+    }
+
+    protected function fail($msg)
+    {
+        return ['ok' => false, 'errors' => [$msg], 'messages' => []];
+    }
+
+    /**
+     * Cachés, buscador, navegación por capas y aviso al resto de módulos.
+     */
+    protected function afterAttributeChange($idProduct, $idPa, array $attributeIds)
+    {
+        Product::flushPriceCache();
+        if (method_exists('Product', 'resetStaticCache')) {
+            Product::resetStaticCache();
+        }
+        Cache::clean('Product::*');
+        Cache::clean('Combination::*');
+        Cache::clean('StockAvailable::*');
+        if (Configuration::get('PS_SMARTY_CACHE') && method_exists('Tools', 'clearSmartyCache')) {
+            Tools::clearSmartyCache();
+        }
+
+        try {
+            Hook::exec('actionAttributeCombinationSave', ['id_product_attribute' => (int) $idPa, 'id_attributes' => $attributeIds]);
+        } catch (Exception $e) {
+            // un módulo de terceros no debe deshacer el cambio
+        }
+
+        try {
+            Search::indexation(false, (int) $idProduct);
+        } catch (Exception $e) {
+            // el buscador se puede reconstruir desde Preferencias > Buscar
+        }
+
+        // ps_facetedsearch filtra por atributos leyendo product_attribute_combination en vivo;
+        // basta con recalcular su índice de precios del producto y vaciar su caché de filtros.
+        if (Module::isInstalled('ps_facetedsearch') && Module::isEnabled('ps_facetedsearch')) {
+            try {
+                $faceted = Module::getInstanceByName('ps_facetedsearch');
+                if ($faceted && method_exists($faceted, 'indexProductPrices')) {
+                    $faceted->indexProductPrices((int) $idProduct);
+                }
+                if ($faceted && method_exists($faceted, 'invalidateLayeredFilterBlockCache')) {
+                    $faceted->invalidateLayeredFilterBlockCache();
+                }
+            } catch (Exception $e) {
+                // se puede reconstruir desde la configuración de ps_facetedsearch
+            }
+        }
+
+        $this->afterProductChange($idProduct);
+    }
+
+    /* ------------------------------------------------------------------ */
     /*  Fotos                                                             */
     /* ------------------------------------------------------------------ */
 
